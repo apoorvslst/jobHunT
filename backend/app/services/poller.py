@@ -142,14 +142,31 @@ async def poll_source_by_id(source_id: int, client: httpx.AsyncClient) -> list[J
                     if any(b in p.apply_url.lower() for b in ["myworkdayjobs.com", "icims.com", "taleo.net", "brassring.com", "arbeitnow.ch"]):
                         continue
 
-                    # For aggregators/trackers, verify the link actually resolves before inserting
-                    if p.source in ("hackernews", "rss", "github"):
-                        try:
-                            probe = await client.head(p.apply_url, timeout=4.0)
-                            if probe.status_code in (404, 410, 403, 500):
-                                continue
-                        except Exception:
+                    # Strict Live URL Verification: Verify the link actually resolves and does NOT say "Job not found"
+                    try:
+                        probe = await client.get(
+                            p.apply_url,
+                            headers={
+                                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 jobh-bot/1.0"
+                            },
+                            timeout=6.0,
+                            follow_redirects=True,
+                        )
+                        if probe.status_code in (404, 410, 500, 502, 503):
                             continue
+                        probe_lower = probe.text.lower()
+                        if any(phrase in probe_lower for phrase in [
+                            "job not found",
+                            "the job you requested was not found",
+                            "no longer accepting applications",
+                            "this job is no longer available",
+                            "posting not found",
+                            "position has been closed",
+                            "this listing has expired",
+                        ]):
+                            continue
+                    except Exception:
+                        continue
 
                     # 2. Extract recruiter contacts from posting
                     contacts = extract_contacts(

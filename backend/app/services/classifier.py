@@ -156,7 +156,7 @@ def classify_job(
     if not TECH_TITLE_SIGNAL.search(norm_title):
         return None
 
-    # 4. Hard Reject: On-site Abroad (US / UK / Europe without Remote)
+    # 4. Region Classification (India vs Remote/Global)
     is_india = bool(INDIA_LOC_RE.search(norm_loc) or INDIA_LOC_RE.search(full_text[:500]))
     is_remote_flag = is_remote or bool(REMOTE_LOC_RE.search(norm_loc) or REMOTE_LOC_RE.search(norm_title))
     has_us_only_restriction = bool(US_ONLY_RE.search(norm_loc) or US_ONLY_RE.search(full_text[:600]))
@@ -164,7 +164,7 @@ def classify_job(
     if has_us_only_restriction:
         return None
 
-    # If it is outside India, it MUST be 100% remote! Foreign on-site roles are useless for Indian college students.
+    # If it is outside India, it must be remote or flexible
     if not is_india and not is_remote_flag:
         return None
 

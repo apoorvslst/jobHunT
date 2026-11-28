@@ -212,11 +212,6 @@ async def init_db() -> None:
         await conn.commit()
     await seed_sources()
     await seed_verified_recruiter_contacts()
-    try:
-        from app.seed_jobs import seed_verified_open_roles
-        await seed_verified_open_roles()
-    except Exception as e:
-        logger.warning("Notice on seeding open roles: %s", e)
 
 
 async def seed_verified_recruiter_contacts() -> None:
