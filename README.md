@@ -172,7 +172,7 @@ All tests run with in-memory / test SQLite databases and execute in ~1 second.
 
 ---
 
-## 🚀 Free 1-Click Deployment (Render / Railway / Docker)
+##  Free 1-Click Deployment (Render / Railway / Docker)
 
 ### Option 1: Render.com (100% Free)
 1. Sign in to [Render.com](https://render.com) with GitHub.
