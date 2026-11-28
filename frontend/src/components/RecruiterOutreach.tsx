@@ -1641,16 +1641,18 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
       {/* SMTP EMAIL SETTINGS MODAL */}
       {isSettingsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-lg border border-zinc-200 shadow-xl max-w-md w-full p-5 flex flex-col gap-3">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+          <div className="bg-white rounded-lg border border-zinc-200 shadow-xl max-w-lg w-full flex flex-col max-h-[88vh]">
+            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3 shrink-0">
               <div className="flex items-center gap-1.5 font-bold text-sm text-zinc-900">
                 <Settings className="h-4 w-4 text-zinc-600" />
                 <span>Outreach Sender Email Configuration</span>
               </div>
-              <button onClick={() => setIsSettingsOpen(false)} className="text-zinc-400 hover:text-zinc-600">
+              <button onClick={() => setIsSettingsOpen(false)} className="text-zinc-400 hover:text-zinc-600 p-1 rounded hover:bg-zinc-100">
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            <div className="p-5 overflow-y-auto flex flex-col gap-3">
 
             <p className="text-xs text-zinc-500">
               Emails will be dispatched directly from your own email account via authenticated SMTP. Recruiter replies will go straight to your inbox.
@@ -1846,12 +1848,15 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between border-t border-zinc-100 pt-3 mt-1">
+            </div>
+
+            {/* Pinned Sticky Footer - Always Visible */}
+            <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-3 shrink-0 bg-zinc-50 rounded-b-lg">
               <button
                 type="button"
                 onClick={handleTestSmtp}
                 disabled={isTestingSmtp}
-                className="text-xs font-medium text-zinc-600 hover:text-zinc-900 border border-zinc-200 rounded px-2.5 py-1"
+                className="text-xs font-medium text-zinc-700 hover:text-zinc-900 border border-zinc-200 bg-white hover:bg-zinc-50 rounded px-3 py-1.5 transition-colors"
               >
                 {isTestingSmtp ? 'Testing...' : 'Test Connection'}
               </button>
@@ -1860,14 +1865,14 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsSettingsOpen(false)}
-                  className="text-xs font-medium text-zinc-500 hover:text-zinc-800 px-2 py-1"
+                  className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded hover:bg-zinc-200/60 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveSettings}
-                  className="text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 px-3 py-1 rounded"
+                  className="text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 px-4 py-1.5 rounded transition-colors shadow-xs"
                 >
                   Save Settings
                 </button>
