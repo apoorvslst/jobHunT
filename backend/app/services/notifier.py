@@ -20,12 +20,12 @@ async def send_job_alert(job: JobSummary) -> None:
     tracks_str = ", ".join(job.tracks)
 
     msg = (
-        f"🚨 **NEW [{job.level.upper()}] JOB DROP**\n"
+        f"**NEW [{job.level.upper()}] JOB DROP**\n"
         f"**{job.title}** @ **{job.company}**\n"
-        f"📍 Location: {job.location} | Remote: {'Yes' if job.is_remote else 'No'}\n"
-        f"🏷️ Tracks: {tracks_str} | Tags: {tags_str}\n"
-        f"📞 Recruiter Contact: {contact_str}\n"
-        f"🔗 Apply Directly: {job.apply_url}"
+        f"Location: {job.location} | Remote: {'Yes' if job.is_remote else 'No'}\n"
+        f"Tracks: {tracks_str} | Tags: {tags_str}\n"
+        f"Recruiter Contact: {contact_str}\n"
+        f"Apply Directly: {job.apply_url}"
     )
 
     async with httpx.AsyncClient(timeout=8.0) as client:

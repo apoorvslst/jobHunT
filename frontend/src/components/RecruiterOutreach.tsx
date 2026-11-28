@@ -717,11 +717,11 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                   <div className="flex items-center gap-1.5 text-[10px]">
                     {activeApiSource === 'hunter_io' ? (
                       <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-mono font-semibold">
-                        ⚡ Hunter.io Live API
+                        Hunter.io Live API
                       </span>
                     ) : activeApiSource === 'google_cse' ? (
                       <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-mono font-semibold">
-                        ⚡ Google Search API
+                        Google Search API
                       </span>
                     ) : (
                       <span className="bg-zinc-100 text-zinc-700 border border-zinc-200 px-2 py-0.5 rounded font-mono">
@@ -870,7 +870,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                         <div>
                           <div className="flex items-center justify-between mb-1.5">
                             <span className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1">
-                              ⭐ Direct Verified Hiring Email (Real / Found Online)
+                              Direct Verified Hiring Email (Real / Found Online)
                             </span>
                             <span className="text-[10px] text-zinc-400">Click to select</span>
                           </div>
@@ -1012,11 +1012,11 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                         </form>
                         {customEmailSavedMsg && (
                           <span className="text-[10px] text-emerald-700 font-medium mt-1 block">
-                            ✓ {customEmailSavedMsg}
+                            {customEmailSavedMsg}
                           </span>
                         )}
                         <p className="text-[10px] text-zinc-400 mt-1">
-                          💡 In India, recruiters frequently use dedicated hiring Gmails on LinkedIn posts. Any address you add is saved for future student lookups.
+                          In India, recruiters frequently use dedicated hiring Gmails on LinkedIn posts. Any address you add is saved for future student lookups.
                         </p>
                       </div>
                     </div>
@@ -1239,12 +1239,12 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                     <span className="font-semibold text-zinc-600">Extracted:</span>
                     {parsedProfile.name && (
                       <span className="bg-white border border-blue-200 px-1.5 py-0.5 rounded font-medium text-zinc-800">
-                        👤 {parsedProfile.name}
+                        Name: {parsedProfile.name}
                       </span>
                     )}
                     {parsedProfile.college && (
                       <span className="bg-white border border-blue-200 px-1.5 py-0.5 rounded font-medium text-zinc-800">
-                        🎓 {parsedProfile.college}
+                        College: {parsedProfile.college}
                       </span>
                     )}
                     {parsedProfile.batch_year && (
@@ -1324,7 +1324,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                         Application Crafted from JD & Resume for &ldquo;{pitchCraftedSuccess.position}&rdquo;
                       </span>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold">
-                        {pitchCraftedSuccess.source === 'gemini_1.5_flash' ? '⚡ Gemini AI 1.5 Flash' : 'Smart JD Matcher'}
+                        {pitchCraftedSuccess.source === 'gemini_1.5_flash' ? 'Gemini AI 1.5 Flash' : 'Smart JD Matcher'}
                       </span>
                     </div>
                     {pitchCraftedSuccess.matchedSkills && pitchCraftedSuccess.matchedSkills.length > 0 && (
@@ -1385,7 +1385,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                                 {pos.title} {pos.stipend_or_salary ? `• ${pos.stipend_or_salary}` : ''} • {pos.batch_eligibility}
                               </option>
                             ))}
-                            <option value="custom_role">✏️ Type another custom position...</option>
+                            <option value="custom_role">Type another custom position...</option>
                           </select>
                           <ChevronDown className="h-3.5 w-3.5 text-zinc-500 absolute right-2 top-2.5 pointer-events-none" />
                         </div>
@@ -1474,7 +1474,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                         onClick={() => setIsSettingsOpen(true)}
                         className="text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded font-semibold underline"
                       >
-                        ⚠️ Set Your Email ID
+                        Set Your Email ID
                       </button>
                     )}
                   </div>
@@ -1658,7 +1658,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
 
             {/* Quick Gmail Instructions */}
             <div className="p-2.5 bg-blue-50/70 border border-blue-200 rounded text-[11px] text-blue-900 leading-relaxed">
-              <span className="font-semibold block mb-0.5">💡 Using Gmail?</span>
+              <span className="font-semibold block mb-0.5">Using Gmail?</span>
               Use your Gmail address with a free 16-character <strong>App Password</strong> (Google Account → Security → 2-Step Verification → App Passwords).
             </div>
 

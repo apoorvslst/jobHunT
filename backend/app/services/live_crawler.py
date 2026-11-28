@@ -119,8 +119,8 @@ async def crawl_simplify_summer_internships(client: httpx.AsyncClient) -> list[R
             cols = row.find_all("td")
             if len(cols) < 4:
                 continue
-            # Skip closed roles marked with lock icon
-            if "🔒" in row.text or "closed" in cols[3].text.lower():
+            # Skip closed roles marked with lock icon or closed text
+            if "\U0001F512" in row.text or "closed" in cols[3].text.lower():
                 continue
 
             company = cols[0].get_text(strip=True)
@@ -449,7 +449,7 @@ async def crawl_and_insert_live_jobs(target_count: int = 35) -> int:
                 )
                 await db.commit()
                 inserted_count += 1
-                logger.info("✓ Inserted verified live job: %s at %s (%s)", p.title, p.company, p.apply_url)
+                logger.info("[VERIFIED] Inserted verified live job: %s at %s (%s)", p.title, p.company, p.apply_url)
 
     logger.info("Live crawl finished: %d verified live jobs inserted.", inserted_count)
     return inserted_count

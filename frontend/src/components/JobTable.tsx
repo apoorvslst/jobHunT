@@ -172,11 +172,11 @@ export const JobTable: React.FC<JobTableProps> = ({
                     <div className="flex items-center gap-1">
                       {isIndia ? (
                         <span className="inline-flex items-center gap-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.2 font-medium text-[10px]">
-                          🇮🇳 India
+                          India
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded bg-blue-50 text-blue-800 border border-blue-200 px-1.5 py-0.2 font-medium text-[10px]">
-                          🌍 Global Remote
+                          Global Remote
                         </span>
                       )}
                       {job.is_remote && (
