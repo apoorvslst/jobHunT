@@ -66,6 +66,8 @@ class TailoredPitchResult(BaseModel):
     company: str
     suggested_subject: str
     suggested_body: str
+    matched_skills: list[str] = Field(default_factory=list)
+    source: str = "smart_jd_matcher"
 
 
 def extract_text_from_pdf(file_bytes: bytes) -> str:
@@ -254,4 +256,144 @@ Best regards,
         company=comp_str,
         suggested_subject=subject,
         suggested_body=body,
+        matched_skills=profile.key_skills[:5],
+        source="template_tailor",
+    )
+
+
+async def craft_pitch_from_jd_and_resume(
+    profile: ParsedCandidateProfile,
+    company: str,
+    target_position: str,
+    job_description: str = "",
+    recruiter_name: str = "Hiring Team",
+    gemini_api_key: str = "",
+) -> TailoredPitchResult:
+    """Uses Google Gemini API or intelligent JD keyword matching to craft a personalized cold application email using the JD and resume."""
+    cand_name = profile.name or "Candidate"
+    college_str = profile.college or "Engineering College"
+    branch_str = profile.branch or "Computer Science"
+    batch_str = f"Class of {profile.batch_year}" if profile.batch_year else "Final/Pre-Final Year"
+    comp_str = company.title() if company else "Company"
+    pos_str = target_position.strip() or "Software Engineering Intern"
+    r_first = recruiter_name.strip().split()[0] if recruiter_name.strip() and recruiter_name != "Hiring Team" else "Hiring Team"
+
+    # 1. Extract and match technical keywords from JD against resume
+    jd_lower = (job_description or "").lower()
+    jd_skills: list[str] = []
+    for skill in SKILLS_DICTIONARY:
+        pattern = rf"\b{re.escape(skill)}\b" if len(skill) <= 4 else re.escape(skill)
+        if re.search(pattern, jd_lower):
+            jd_skills.append(skill)
+
+    matched_skills = [
+        s for s in profile.key_skills
+        if s.lower() in jd_skills or any(js in s.lower() for js in jd_skills)
+    ]
+    if not matched_skills:
+        matched_skills = profile.key_skills[:4]
+
+    # 2. Try Google Gemini API if configured
+    if gemini_api_key.strip():
+        try:
+            import httpx
+            import json as pyjson
+
+            prompt = f"""You are an elite career advisor crafting a direct, high-impact cold application email from a college student to a tech recruiter.
+
+Candidate Resume Profile:
+- Name: {cand_name}
+- College: {college_str}
+- Branch / Major: {branch_str}
+- Batch: {batch_str}
+- Skills: {', '.join(profile.key_skills)}
+- Featured Projects: {'; '.join(profile.top_projects)}
+- GitHub: {profile.github_url} | LinkedIn: {profile.linkedin_url}
+- Phone: {profile.phone} | Email: {profile.email}
+
+Target Role:
+- Company: {comp_str}
+- Position: {pos_str}
+- Recruiter Name: {recruiter_name}
+- Job Description (JD):
+\"\"\"{job_description[:2500] if job_description else pos_str}\"\"\"
+
+Instructions:
+1. Return a JSON object with keys "subject" and "body".
+2. The subject should be: Application: {pos_str} at {comp_str} - {cand_name} ({college_str})
+3. The body should be polite, concise (150-200 words), and directly reference the candidate's technical skills that align with the requirements in the JD.
+4. Keep it genuine, humble, and professional."""
+
+            async with httpx.AsyncClient(timeout=6.0) as client:
+                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={gemini_api_key.strip()}"
+                payload = {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"}
+                }
+                resp = await client.post(g_url, json=payload)
+                if resp.status_code == 200:
+                    res_json = resp.json()
+                    raw_ai_text = res_json["candidates"][0]["content"]["parts"][0]["text"]
+                    ai_data = pyjson.loads(raw_ai_text)
+                    return TailoredPitchResult(
+                        profile=profile,
+                        target_position=pos_str,
+                        company=comp_str,
+                        suggested_subject=ai_data.get("subject", f"Application: {pos_str} at {comp_str} - {cand_name}"),
+                        suggested_body=ai_data.get("body", ""),
+                        matched_skills=matched_skills,
+                        source="gemini_ai",
+                    )
+        except Exception as e:
+            logger.debug("Gemini AI pitch generation skipped or failed: %s", e)
+
+    # 3. Smart JD Matcher (Zero-Key Algorithmic Fallback)
+    matched_skills_str = ", ".join(matched_skills) if matched_skills else "Python, React, TypeScript, DSA"
+    other_skills = [s for s in profile.key_skills if s not in matched_skills][:3]
+    other_skills_str = f" alongside {', '.join(other_skills)}" if other_skills else ""
+
+    links_part = []
+    if profile.github_url:
+        links_part.append(f"GitHub: {profile.github_url}")
+    if profile.linkedin_url:
+        links_part.append(f"LinkedIn: {profile.linkedin_url}")
+    if profile.portfolio_url:
+        links_part.append(f"Portfolio: {profile.portfolio_url}")
+    links_line = " | ".join(links_part) if links_part else "GitHub: https://github.com | LinkedIn: https://linkedin.com"
+
+    proj_line = f"• Projects: {'; '.join(profile.top_projects)}" if profile.top_projects else f"• Relevant Projects: Built production web services and scalable microservices using {matched_skills[0] if matched_skills else 'modern stacks'}"
+
+    subject = f"Application: {pos_str} at {comp_str} - {cand_name} ({college_str})"
+
+    body = f"""Hi {r_first},
+
+I hope this email finds you well.
+
+I saw the opening for the {pos_str} role at {comp_str} and wanted to reach out directly. After reviewing the job requirements—specifically the emphasis on {matched_skills_str}—I believe my technical experience and project work make me a strong candidate for this position.
+
+A brief snapshot of my qualifications:
+• Education: B.Tech in {branch_str}, {college_str} ({batch_str})
+• Matched Stack for this Role: {matched_skills_str}{other_skills_str}
+{proj_line}
+• Profile Links: {links_line}
+
+Given my hands-on background building robust systems and quick learning curve, I am eager to contribute to {comp_str}'s engineering goals for the {pos_str} team.
+
+I have attached my resume for your review. Would you be open to a brief conversation or forwarding my application to the engineering hiring team?
+
+Thank you so much for your time and consideration!
+
+Best regards,
+{cand_name}
+{profile.phone or '+91-XXXXXXXXXX'}
+{profile.email or 'your-email@gmail.com'}"""
+
+    return TailoredPitchResult(
+        profile=profile,
+        target_position=pos_str,
+        company=comp_str,
+        suggested_subject=subject,
+        suggested_body=body,
+        matched_skills=matched_skills,
+        source="smart_jd_matcher",
     )

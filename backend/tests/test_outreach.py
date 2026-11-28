@@ -119,3 +119,18 @@ async def test_outreach_api_endpoints():
         assert "Meesho" in parsed["suggested_subject"]
         assert "Apoorv Sharma" in parsed["suggested_body"]
         assert "Python" in parsed["suggested_body"]
+
+        # 7. Test craft-pitch-from-jd endpoint
+        craft_payload = {
+            "company": "Meesho",
+            "target_position": "Backend Engineering Intern",
+            "recruiter_name": "Priya Sharma",
+            "job_description": "We are seeking a Backend Engineering Intern proficient in Python, FastAPI, and PostgreSQL to build high throughput services.",
+            "candidate_profile": parsed["profile"],
+        }
+        craft_resp = await ac.post("/api/outreach/craft-pitch-from-jd", json=craft_payload)
+        assert craft_resp.status_code == 200
+        craft_data = craft_resp.json()
+        assert "Backend Engineering Intern" in craft_data["suggested_subject"]
+        assert "Priya" in craft_data["suggested_body"]
+        assert any(sk in craft_data["matched_skills"] for sk in ["Python", "FastAPI", "PostgreSQL"])

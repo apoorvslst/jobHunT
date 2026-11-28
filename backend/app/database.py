@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS user_email_settings (
     google_cse_api_key TEXT NOT NULL DEFAULT '',
     google_cse_cx TEXT NOT NULL DEFAULT '',
     serpapi_key TEXT NOT NULL DEFAULT '',
+    gemini_api_key TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL
 );
 
@@ -187,6 +188,7 @@ async def init_db() -> None:
             "google_cse_api_key TEXT NOT NULL DEFAULT ''",
             "google_cse_cx TEXT NOT NULL DEFAULT ''",
             "serpapi_key TEXT NOT NULL DEFAULT ''",
+            "gemini_api_key TEXT NOT NULL DEFAULT ''",
         ]:
             try:
                 await conn.execute(f"ALTER TABLE user_email_settings ADD COLUMN {col_def}")

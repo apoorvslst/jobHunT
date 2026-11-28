@@ -1,4 +1,5 @@
 import {
+  CandidateProfile,
   CompanyRecruitersResult,
   CompanyStudentPosition,
   EmailSettings,
@@ -245,6 +246,26 @@ export async function parseResumeAndGeneratePitch(formData: FormData): Promise<T
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || 'Failed to parse resume and tailor pitch');
+  }
+  return res.json();
+}
+
+export async function craftPitchFromJd(data: {
+  company: string;
+  target_position: string;
+  recruiter_name?: string;
+  job_id?: number;
+  job_description?: string;
+  candidate_profile?: CandidateProfile | null;
+}): Promise<TailoredPitchResponse> {
+  const res = await fetch('/api/outreach/craft-pitch-from-jd', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || 'Failed to craft pitch from JD');
   }
   return res.json();
 }

@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  craftPitchFromJd,
   fetchCompanyPositions,
   fetchCompanyRecruiters,
   fetchEmailSettings,
@@ -75,6 +76,14 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
   // Company student positions
   const [companyPositions, setCompanyPositions] = useState<CompanyStudentPosition[]>([]);
   const [isLoadingPositions, setIsLoadingPositions] = useState(false);
+  const [selectedPositionObj, setSelectedPositionObj] = useState<CompanyStudentPosition | null>(null);
+  const [isCraftingJdPitch, setIsCraftingJdPitch] = useState(false);
+  const [pitchCraftedSuccess, setPitchCraftedSuccess] = useState<{
+    position: string;
+    recruiter: string;
+    matchedSkills: string[];
+    source: string;
+  } | null>(null);
 
   // Composer state
   const [recipientEmail, setRecipientEmail] = useState(initialRecruiterEmail);
@@ -109,6 +118,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
     google_cse_api_key: '',
     google_cse_cx: '',
     serpapi_key: '',
+    gemini_api_key: '',
   });
   const [isTestingSmtp, setIsTestingSmtp] = useState(false);
   const [smtpFeedback, setSmtpFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -211,17 +221,61 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
     setBodyText(body);
   };
 
+  // Trigger tailored application generation from JD and Resume
+  const triggerJdAndResumePitch = async (
+    pos: CompanyStudentPosition | null,
+    rName: string,
+    cName: string,
+    customProfile?: CandidateProfile | null
+  ) => {
+    const roleTitle = pos ? pos.title : targetPosition;
+    const rDisplayName = rName || recipientName || 'Hiring Team';
+    const compDisplayName = cName || companyName || searchCompany;
+    const prof = customProfile !== undefined ? customProfile : parsedProfile;
+
+    setIsCraftingJdPitch(true);
+    try {
+      const pitchResult = await craftPitchFromJd({
+        company: compDisplayName,
+        target_position: roleTitle,
+        recruiter_name: rDisplayName,
+        job_id: pos?.id,
+        candidate_profile: prof,
+      });
+
+      if (pitchResult.suggested_subject) {
+        setSubject(pitchResult.suggested_subject);
+      }
+      if (pitchResult.suggested_body) {
+        setBodyText(pitchResult.suggested_body);
+      }
+
+      setPitchCraftedSuccess({
+        position: roleTitle,
+        recruiter: rDisplayName,
+        matchedSkills: pitchResult.matched_skills || [],
+        source: pitchResult.source || 'smart_jd_matcher',
+      });
+    } catch (err: any) {
+      console.error('JD Pitch Generation notice:', err);
+      const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
+      if (currTpl) {
+        applyTemplate(currTpl, rDisplayName, compDisplayName, roleTitle, prof);
+      }
+    } finally {
+      setIsCraftingJdPitch(false);
+    }
+  };
+
   // Select a recruiter from the list to pitch
-  const handleSelectRecruiter = (recruiter: CompanyRecruiterItem) => {
+  const handleSelectRecruiter = async (recruiter: CompanyRecruiterItem) => {
     setRecipientName(recruiter.name);
     const chosenEmail = recruiter.email || recruiter.work_email || '';
     setRecipientEmail(chosenEmail);
-    setCompanyName(recruiter.company || searchCompany);
+    const cName = recruiter.company || searchCompany;
+    setCompanyName(cName);
 
-    const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
-    if (currTpl) {
-      applyTemplate(currTpl, recruiter.name, recruiter.company || searchCompany, targetPosition);
-    }
+    await triggerJdAndResumePitch(selectedPositionObj, recruiter.name, cName);
   };
 
   // Perform Recruiter Search & Load 3rd/4th Year Roles
@@ -310,6 +364,9 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
       setSubject(pitchResult.suggested_subject);
       setBodyText(pitchResult.suggested_body);
 
+      // Now tailor pitch from selected JD and parsed resume
+      await triggerJdAndResumePitch(selectedPositionObj, recipientName, companyName, pitchResult.profile);
+
       setSendStatus({
         type: 'success',
         message: `Resume parsed! Customized pitch crafted for ${pitchResult.profile.name || 'you'} targeting ${targetPosition} at ${companyName || 'the company'}.`,
@@ -326,36 +383,12 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
   };
 
   const handleSelectPosition = async (pos: CompanyStudentPosition) => {
+    setSelectedPositionObj(pos);
     setTargetPosition(pos.title);
-    if (resumeFile) {
-      setIsParsingResume(true);
-      try {
-        const fd = new FormData();
-        fd.append('resume_file', resumeFile, resumeFile.name);
-        fd.append('company', companyName || pos.company);
-        fd.append('target_position', pos.title);
-        fd.append('recruiter_name', recipientName || 'Hiring Team');
+    const cName = pos.company || companyName || searchCompany;
+    setCompanyName(cName);
 
-        const pitchResult = await parseResumeAndGeneratePitch(fd);
-        setParsedProfile(pitchResult.profile);
-        setSubject(pitchResult.suggested_subject);
-        setBodyText(pitchResult.suggested_body);
-        setSendStatus({
-          type: 'success',
-          message: `Pitch customized specifically for "${pos.title}" at ${pos.company}!`,
-        });
-        return;
-      } catch (err) {
-        console.error('Failed re-generating pitch on role select:', err);
-      } finally {
-        setIsParsingResume(false);
-      }
-    }
-
-    const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
-    if (currTpl) {
-      applyTemplate(currTpl, recipientName, companyName, pos.title);
-    }
+    await triggerJdAndResumePitch(pos, recipientName, cName);
   };
 
   const handleCopy = (val: string) => {
@@ -1205,6 +1238,83 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
 
               {/* STEP 2: COMPOSE COLD OUTREACH FORM */}
               <form onSubmit={handleSendEmail} className="flex flex-col gap-3">
+                {/* SELECT OPEN POSITION DIRECTLY FROM RIGHT FIELD */}
+                {companyPositions.length > 0 && (
+                  <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-md">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[11px] font-bold text-zinc-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <Briefcase className="h-3.5 w-3.5 text-blue-600" />
+                        Select Open Position at {companyName || 'Company'}:
+                      </span>
+                      <span className="text-[10px] text-zinc-500">
+                        Clicking an open role crafts pitch from its JD + your resume
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                      {companyPositions.map((pos) => {
+                        const isSelected = selectedPositionObj?.id === pos.id || targetPosition === pos.title;
+                        return (
+                          <button
+                            key={pos.id}
+                            type="button"
+                            onClick={() => handleSelectPosition(pos)}
+                            className={`text-left px-2.5 py-1.5 rounded border text-xs transition-all flex items-center gap-2 ${
+                              isSelected
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                : 'bg-white hover:bg-zinc-100 text-zinc-800 border-zinc-300'
+                            }`}
+                          >
+                            <span className="font-semibold">{pos.title}</span>
+                            {pos.stipend_or_salary && (
+                              <span
+                                className={`text-[10px] font-mono px-1 py-0.2 rounded font-medium ${
+                                  isSelected ? 'bg-blue-500 text-white' : 'bg-emerald-50 text-emerald-800'
+                                }`}
+                              >
+                                {pos.stipend_or_salary}
+                              </span>
+                            )}
+                            {isSelected && <Check className="h-3 w-3 ml-auto text-white flex-shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* JD PITCH TAILORING STATUS / BADGE */}
+                {isCraftingJdPitch && (
+                  <div className="p-2.5 bg-blue-50 border border-blue-200 rounded text-xs flex items-center gap-2 text-blue-900 animate-pulse">
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                    <span>Analyzing Job Description & your resume skills to craft a tailored application...</span>
+                  </div>
+                )}
+
+                {pitchCraftedSuccess && !isCraftingJdPitch && (
+                  <div className="p-2.5 bg-emerald-50/90 border border-emerald-300 rounded text-xs flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-emerald-950 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                        Application Crafted from JD & Resume for &ldquo;{pitchCraftedSuccess.position}&rdquo;
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold">
+                        {pitchCraftedSuccess.source === 'gemini_1.5_flash' ? '⚡ Gemini AI 1.5 Flash' : 'Smart JD Matcher'}
+                      </span>
+                    </div>
+                    {pitchCraftedSuccess.matchedSkills && pitchCraftedSuccess.matchedSkills.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 text-[10px] text-emerald-800">
+                        <span className="font-semibold">Matched JD Tech Stack:</span>
+                        {pitchCraftedSuccess.matchedSkills.map((sk) => (
+                          <span key={sk} className="bg-white border border-emerald-200 px-1.5 py-0.2 rounded font-mono">
+                            {sk}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Row 1: Target Position & Company */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
@@ -1589,6 +1699,30 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                       className="w-full h-8 px-2 rounded border border-zinc-200 font-mono text-[11px] bg-zinc-50/50"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-0.5">
+                    <label className="text-[11px] font-semibold text-zinc-700">Google Gemini API Key (Optional AI Pitch Tailoring)</label>
+                    <a
+                      href="https://aistudio.google.com/app/apikey"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-purple-600 font-semibold hover:underline"
+                    >
+                      Free Google AI Studio Key (1,500/day free) ↗
+                    </a>
+                  </div>
+                  <input
+                    type="password"
+                    placeholder="AIzaSy... (Gemini 1.5 Flash)"
+                    value={settings.gemini_api_key || ''}
+                    onChange={(e) => setSettings({ ...settings, gemini_api_key: e.target.value })}
+                    className="w-full h-8 px-2.5 rounded border border-purple-200 font-mono text-[11px] bg-purple-50/20"
+                  />
+                  <span className="text-[10px] text-zinc-400 mt-0.5 block">
+                    Zero credit card needed. If left empty, jobHunT uses its algorithmic Smart JD Matcher.
+                  </span>
                 </div>
 
                 <div>

@@ -27,6 +27,7 @@ class EmailSettings(BaseModel):
     google_cse_api_key: str = ""
     google_cse_cx: str = ""
     serpapi_key: str = ""
+    gemini_api_key: str = ""
 
 
 class SendEmailPayload(BaseModel):
@@ -137,7 +138,8 @@ async def get_saved_email_settings() -> EmailSettings:
                    COALESCE(hunter_api_key, '') AS hunter_api_key,
                    COALESCE(google_cse_api_key, '') AS google_cse_api_key,
                    COALESCE(google_cse_cx, '') AS google_cse_cx,
-                   COALESCE(serpapi_key, '') AS serpapi_key
+                   COALESCE(serpapi_key, '') AS serpapi_key,
+                   COALESCE(gemini_api_key, '') AS gemini_api_key
             FROM user_email_settings WHERE id = 1
             """
         ) as cursor:
@@ -155,6 +157,7 @@ async def get_saved_email_settings() -> EmailSettings:
                     google_cse_api_key=row["google_cse_api_key"] or "",
                     google_cse_cx=row["google_cse_cx"] or "",
                     serpapi_key=row["serpapi_key"] or "",
+                    gemini_api_key=row["gemini_api_key"] or "",
                 )
     return EmailSettings()
 
@@ -167,8 +170,8 @@ async def save_email_settings(settings: EmailSettings) -> None:
             """
             INSERT OR REPLACE INTO user_email_settings (
                 id, sender_name, sender_email, smtp_host, smtp_port, smtp_user, smtp_password, use_tls,
-                hunter_api_key, google_cse_api_key, google_cse_cx, serpapi_key, updated_at
-            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                hunter_api_key, google_cse_api_key, google_cse_cx, serpapi_key, gemini_api_key, updated_at
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 settings.sender_name,
@@ -182,6 +185,7 @@ async def save_email_settings(settings: EmailSettings) -> None:
                 settings.google_cse_api_key.strip(),
                 settings.google_cse_cx.strip(),
                 settings.serpapi_key.strip(),
+                settings.gemini_api_key.strip(),
                 now_iso,
             ),
         )

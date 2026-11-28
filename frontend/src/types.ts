@@ -129,6 +129,7 @@ export interface EmailSettings {
   google_cse_api_key?: string;
   google_cse_cx?: string;
   serpapi_key?: string;
+  gemini_api_key?: string;
 }
 
 export interface OutreachTemplate {
@@ -194,4 +195,6 @@ export interface TailoredPitchResponse {
   company: string;
   suggested_subject: string;
   suggested_body: string;
+  matched_skills?: string[];
+  source?: string;
 }

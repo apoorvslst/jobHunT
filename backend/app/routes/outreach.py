@@ -13,7 +13,9 @@ from app.services.contact_finder import (
     save_verified_recruiter_contact,
 )
 from app.services.resume_parser import (
+    ParsedCandidateProfile,
     TailoredPitchResult,
+    craft_pitch_from_jd_and_resume,
     extract_text_from_pdf,
     generate_tailored_pitch,
     parse_resume_content,
@@ -135,6 +137,50 @@ async def parse_resume_and_tailor_pitch(
         recruiter_name=recruiter_name,
     )
     return pitch_result
+
+
+class CraftPitchFromJdRequest(BaseModel):
+    company: str
+    target_position: str
+    recruiter_name: str = "Hiring Team"
+    job_id: int | None = None
+    job_description: str = ""
+    candidate_profile: ParsedCandidateProfile | None = None
+
+
+@router.post("/craft-pitch-from-jd", response_model=TailoredPitchResult)
+async def craft_pitch_from_jd_endpoint(req: CraftPitchFromJdRequest):
+    """Crafts cold application pitch tailored specifically to a job description (JD) and student resume."""
+    from app.database import get_db
+    from app.services.mailer import get_saved_email_settings
+
+    jd_text = req.job_description
+
+    # If job_id was passed and no JD text given, fetch from jobs table
+    if req.job_id and not jd_text.strip():
+        async with get_db() as db:
+            async with db.execute(
+                "SELECT description_text, description_html FROM jobs WHERE id = ?",
+                (req.job_id,),
+            ) as cursor:
+                row = await cursor.fetchone()
+                if row:
+                    jd_text = row["description_text"] or row["description_html"] or ""
+
+    # If candidate profile is empty, use defaults
+    profile = req.candidate_profile or ParsedCandidateProfile()
+
+    # Load saved settings for Gemini key
+    settings = await get_saved_email_settings()
+
+    return await craft_pitch_from_jd_and_resume(
+        profile=profile,
+        company=req.company,
+        target_position=req.target_position,
+        job_description=jd_text,
+        recruiter_name=req.recruiter_name,
+        gemini_api_key=settings.gemini_api_key,
+    )
 
 
 @router.post("/send", response_model=SendEmailResult)
