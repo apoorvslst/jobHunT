@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     default_region_bias: str = "india,remote"
 
     # Optional Free API Keys
+    gemini_api_key: str | None = None
     github_token: str | None = None
     adzuna_app_id: str | None = None
     adzuna_app_key: str | None = None
