@@ -79,15 +79,16 @@ class GeminiUniversalScraper(BaseScraper):
         return ""
 
     async def _render_with_chromium(self, url: str) -> str | None:
-        """Render client-side JavaScript applications using Playwright Chromium."""
+        """Render client-side JavaScript applications using Playwright Chromium with anti-detection stealth."""
         try:
             from playwright.async_api import async_playwright
 
             async with async_playwright() as p:
                 browser = await p.chromium.launch(
                     channel="chrome",
-                    headless=True,
+                    headless=settings.crawler_headless,
                     args=[
+                        "--disable-blink-features=AutomationControlled",
                         "--no-sandbox",
                         "--disable-dev-shm-usage",
                         "--disable-gpu",
@@ -99,10 +100,16 @@ class GeminiUniversalScraper(BaseScraper):
                         user_agent=(
                             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                             "AppleWebKit/537.36 (KHTML, like Gecko) "
-                            "Chrome/124.0.0.0 Safari/537.36 jobh-bot/1.0"
+                            "Chrome/124.0.0.0 Safari/537.36"
                         ),
                         viewport={"width": 1280, "height": 800},
                     )
+                    # Stealth: Remove navigator.webdriver flag checked by Cloudflare / anti-bots
+                    await context.add_init_script("""
+                        Object.defineProperty(navigator, 'webdriver', {
+                            get: () => undefined
+                        });
+                    """)
                     page = await context.new_page()
                     # Wait for network idle or load
                     await page.goto(url, wait_until="domcontentloaded", timeout=20000)

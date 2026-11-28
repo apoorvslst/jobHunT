@@ -5,6 +5,7 @@ import {
   Building,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   ExternalLink,
@@ -77,6 +78,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
   const [companyPositions, setCompanyPositions] = useState<CompanyStudentPosition[]>([]);
   const [isLoadingPositions, setIsLoadingPositions] = useState(false);
   const [selectedPositionObj, setSelectedPositionObj] = useState<CompanyStudentPosition | null>(null);
+  const [isCustomRole, setIsCustomRole] = useState(false);
   const [isCraftingJdPitch, setIsCraftingJdPitch] = useState(false);
   const [pitchCraftedSuccess, setPitchCraftedSuccess] = useState<{
     position: string;
@@ -151,6 +153,15 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
     try {
       const pos = await fetchCompanyPositions(comp.trim());
       setCompanyPositions(pos);
+      if (pos.length > 0) {
+        const match = pos.find((p) => p.title.toLowerCase() === targetPosition.toLowerCase());
+        if (match) {
+          setSelectedPositionObj(match);
+        } else if (!targetPosition || targetPosition === 'Software Engineering Intern' || !isCustomRole) {
+          setSelectedPositionObj(pos[0]);
+          setTargetPosition(pos[0].title);
+        }
+      }
     } catch (e) {
       console.error('Failed loading company positions:', e);
     } finally {
@@ -275,7 +286,21 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
     const cName = recruiter.company || searchCompany;
     setCompanyName(cName);
 
-    await triggerJdAndResumePitch(selectedPositionObj, recruiter.name, cName);
+    try {
+      const pos = await fetchCompanyPositions(cName.trim());
+      setCompanyPositions(pos);
+      let chosenPos = selectedPositionObj;
+      if (pos.length > 0) {
+        chosenPos = pos[0];
+        setSelectedPositionObj(pos[0]);
+        setTargetPosition(pos[0].title);
+        setIsCustomRole(false);
+      }
+      await triggerJdAndResumePitch(chosenPos, recruiter.name, cName);
+    } catch (e) {
+      console.error('Failed loading company positions for recruiter:', e);
+      await triggerJdAndResumePitch(selectedPositionObj, recruiter.name, cName);
+    }
   };
 
   // Perform Recruiter Search & Load 3rd/4th Year Roles
@@ -1318,21 +1343,82 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                 {/* Row 1: Target Position & Company */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 mb-1">
-                      Target Position at {companyName || 'Company'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Backend Engineering Intern or SDE-1"
-                      value={targetPosition}
-                      onChange={(e) => {
-                        setTargetPosition(e.target.value);
-                        const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
-                        if (currTpl) applyTemplate(currTpl, recipientName, companyName, e.target.value);
-                      }}
-                      className="w-full h-8 px-2.5 text-xs rounded border border-zinc-200 focus:outline-none focus:border-zinc-400 font-medium bg-zinc-50/50"
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[11px] font-semibold text-zinc-700 flex items-center gap-1">
+                        <Briefcase className="h-3 w-3 text-blue-600" />
+                        Target Position at {companyName || 'Company'}
+                      </label>
+                      {companyPositions.length > 0 && (
+                        <span className="text-[10px] text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-semibold">
+                          {companyPositions.length} open roles
+                        </span>
+                      )}
+                    </div>
+
+                    {companyPositions.length > 0 ? (
+                      <div className="flex flex-col gap-1.5">
+                        <div className="relative">
+                          <select
+                            value={isCustomRole ? 'custom_role' : (selectedPositionObj ? String(selectedPositionObj.id) : targetPosition)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === 'custom_role') {
+                                setIsCustomRole(true);
+                                setSelectedPositionObj(null);
+                              } else {
+                                setIsCustomRole(false);
+                                const found = companyPositions.find((p) => String(p.id) === val || p.title === val);
+                                if (found) {
+                                  handleSelectPosition(found);
+                                } else {
+                                  setTargetPosition(val);
+                                  setSelectedPositionObj(null);
+                                  triggerJdAndResumePitch(null, recipientName, companyName);
+                                }
+                              }
+                            }}
+                            className="w-full h-8 pl-2.5 pr-7 text-xs rounded border border-blue-300 focus:outline-none focus:border-blue-500 font-semibold bg-blue-50/50 text-zinc-900 cursor-pointer appearance-none truncate"
+                          >
+                            <option value="" disabled>-- Select Open Position at {companyName} --</option>
+                            {companyPositions.map((pos) => (
+                              <option key={pos.id} value={String(pos.id)}>
+                                {pos.title} {pos.stipend_or_salary ? `• ${pos.stipend_or_salary}` : ''} • {pos.batch_eligibility}
+                              </option>
+                            ))}
+                            <option value="custom_role">✏️ Type another custom position...</option>
+                          </select>
+                          <ChevronDown className="h-3.5 w-3.5 text-zinc-500 absolute right-2 top-2.5 pointer-events-none" />
+                        </div>
+
+                        {isCustomRole && (
+                          <input
+                            type="text"
+                            required
+                            placeholder="Type custom position (e.g. SDE-1, Data Analyst Intern)"
+                            value={targetPosition}
+                            onChange={(e) => {
+                              setTargetPosition(e.target.value);
+                              const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
+                              if (currTpl) applyTemplate(currTpl, recipientName, companyName, e.target.value);
+                            }}
+                            className="w-full h-8 px-2.5 text-xs rounded border border-zinc-200 focus:outline-none focus:border-zinc-400 font-medium bg-zinc-50/50"
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Backend Engineering Intern or SDE-1"
+                        value={targetPosition}
+                        onChange={(e) => {
+                          setTargetPosition(e.target.value);
+                          const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
+                          if (currTpl) applyTemplate(currTpl, recipientName, companyName, e.target.value);
+                        }}
+                        className="w-full h-8 px-2.5 text-xs rounded border border-zinc-200 focus:outline-none focus:border-zinc-400 font-medium bg-zinc-50/50"
+                      />
+                    )}
                   </div>
 
                   <div>

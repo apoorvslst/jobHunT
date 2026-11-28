@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     poll_tick_seconds: int = 15
     max_concurrent_polls: int = 8
     default_region_bias: str = "india,remote"
+    crawler_headless: bool = True
 
     # Optional Free API Keys
     gemini_api_key: str | None = None
