@@ -169,3 +169,23 @@ cd c:\Users\apoor\Desktop\jobh\backend
 pytest
 ```
 All tests run with in-memory / test SQLite databases and execute in ~1 second.
+
+---
+
+## 🚀 Free 1-Click Deployment (Render / Railway / Docker)
+
+### Option 1: Render.com (100% Free)
+1. Sign in to [Render.com](https://render.com) with GitHub.
+2. Click **New +** → **Web Service** → Select `apoorvslst/jobHunT`.
+3. Render automatically picks up `render.yaml` or you can select:
+   - **Environment**: `Python 3`
+   - **Build Command**: `cd frontend && npm install && npm run build && cd ../backend && pip install -r requirements.txt`
+   - **Start Command**: `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+4. Click **Deploy**.
+
+### Option 2: Docker
+```bash
+docker build -t jobhunt .
+docker run -p 8000:8000 jobhunt
+```
+Navigate to `http://localhost:8000`.
