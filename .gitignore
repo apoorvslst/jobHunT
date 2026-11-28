@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.venv/
+venv/
+env/
+ENV/
+
+# Python cache & artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Databases & local state
+backend/data/*.db
+backend/data/*.db-shm
+backend/data/*.db-wal
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Vite / Frontend build artifacts
+frontend/dist/
+frontend/dist-ssr/
+*.tsbuildinfo
+*.local
+
+# Editor & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

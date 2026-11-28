@@ -1,0 +1,26 @@
+[
+  { "adapter": "greenhouse", "identifier": "groww", "display_name": "Groww (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "inmobi", "display_name": "InMobi (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "hackerrank", "display_name": "HackerRank (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "slice", "display_name": "Slice (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "druva", "display_name": "Druva (Pune)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "6sense", "display_name": "6sense (Bengaluru/Pune)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "commerceiq", "display_name": "CommerceIQ (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "miqdigital", "display_name": "MiQ (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "legion", "display_name": "Legion Technologies (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "greenhouse", "identifier": "samsara", "display_name": "Samsara (Bengaluru Eng)", "poll_interval_sec": 120 },
+  { "adapter": "greenhouse", "identifier": "tcs", "display_name": "TCS (India)", "poll_interval_sec": 120 },
+
+  { "adapter": "lever", "identifier": "meesho", "display_name": "Meesho (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "lever", "identifier": "cred", "display_name": "CRED (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "lever", "identifier": "zeta", "display_name": "Zeta (Bengaluru/Mumbai)", "poll_interval_sec": 90 },
+  { "adapter": "lever", "identifier": "fampay", "display_name": "FamPay (Bengaluru)", "poll_interval_sec": 90 },
+  { "adapter": "lever", "identifier": "paytm", "display_name": "Paytm (Noida/Bengaluru)", "poll_interval_sec": 90 },
+
+  { "adapter": "ashby", "identifier": "atlan", "display_name": "Atlan (India / Remote)", "poll_interval_sec": 90 },
+
+  { "adapter": "hackernews", "identifier": "bangalore", "display_name": "HN: Bangalore Tech & Startups", "poll_interval_sec": 120 },
+  { "adapter": "hackernews", "identifier": "india", "display_name": "HN: India Hiring & Remote", "poll_interval_sec": 120 },
+  { "adapter": "hackernews", "identifier": "bengaluru", "display_name": "HN: Bengaluru Engineers", "poll_interval_sec": 120 },
+  { "adapter": "hackernews", "identifier": "fresher", "display_name": "HN: Freshers & New Grads", "poll_interval_sec": 180 }
+]
