@@ -695,13 +695,21 @@ async def fetch_company_recruiters(company: str) -> CompanyRecruitersResult:
     if settings.hunter_api_key.strip():
         try:
             import httpx
-            async with httpx.AsyncClient(timeout=4.0) as client:
-                h_url = f"https://api.hunter.io/v2/domain-search?domain={domain}&department=human_resources&api_key={settings.hunter_api_key.strip()}"
+            async with httpx.AsyncClient(timeout=4.5) as client:
+                # Try department=hr first
+                h_url = f"https://api.hunter.io/v2/domain-search?domain={domain}&department=hr&api_key={settings.hunter_api_key.strip()}"
                 resp = await client.get(h_url)
+                if resp.status_code != 200:
+                    # Fallback to general domain search
+                    h_url = f"https://api.hunter.io/v2/domain-search?domain={domain}&api_key={settings.hunter_api_key.strip()}"
+                    resp = await client.get(h_url)
+
                 if resp.status_code == 200:
-                    api_source = "hunter_io"
                     h_data = resp.json().get("data", {})
-                    for emp in h_data.get("emails", []):
+                    found_emails = h_data.get("emails", [])
+                    if found_emails:
+                        api_source = "hunter_io"
+                    for emp in found_emails:
                         fname = (emp.get("first_name") or "").strip()
                         lname = (emp.get("last_name") or "").strip()
                         r_name = f"{fname} {lname}".strip() or "Recruiter"
