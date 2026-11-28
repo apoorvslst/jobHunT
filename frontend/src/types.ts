@@ -82,6 +82,28 @@ export interface CandidateEmail {
   is_pattern_verified?: boolean;
 }
 
+export interface CompanyRecruiterItem {
+  name: string;
+  company: string;
+  role_title: string;
+  email: string;
+  work_email?: string;
+  phone?: string;
+  source: string;
+  confidence: 'verified' | 'high' | 'medium';
+  linkedin_url?: string;
+  notes?: string;
+}
+
+export interface CompanyRecruitersResult {
+  company: string;
+  domain: string;
+  is_mx_valid: boolean;
+  recruiters: CompanyRecruiterItem[];
+  api_source: string;
+  open_roles_count: number;
+}
+
 export interface RecruiterContactResult {
   name: string;
   company: string;
@@ -91,6 +113,7 @@ export interface RecruiterContactResult {
   verified_contacts: Array<{ value: string; type: string; source: string; confidence: string }>;
   phone_numbers: string[];
   company_open_roles: Array<{ id: number; title: string; company: string; apply_url: string; location: string }>;
+  company_recruiters?: CompanyRecruiterItem[];
 }
 
 export interface EmailSettings {
@@ -102,6 +125,10 @@ export interface EmailSettings {
   smtp_password: string;
   use_tls: boolean;
   has_password?: boolean;
+  hunter_api_key?: string;
+  google_cse_api_key?: string;
+  google_cse_cx?: string;
+  serpapi_key?: string;
 }
 
 export interface OutreachTemplate {

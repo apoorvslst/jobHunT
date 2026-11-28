@@ -1,4 +1,5 @@
 import {
+  CompanyRecruitersResult,
   CompanyStudentPosition,
   EmailSettings,
   HealthResponse,
@@ -132,11 +133,20 @@ export async function findRecruiter(name: string, company: string): Promise<Recr
   const res = await fetch('/api/outreach/find', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, company }),
+    body: JSON.stringify({ name: name || '', company }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || 'Failed to find recruiter contacts');
+  }
+  return res.json();
+}
+
+export async function fetchCompanyRecruiters(company: string): Promise<CompanyRecruitersResult> {
+  const res = await fetch(`/api/outreach/company-recruiters?company=${encodeURIComponent(company)}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || 'Failed to fetch company recruiters');
   }
   return res.json();
 }

@@ -5,7 +5,9 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.services.contact_finder import (
+    CompanyRecruitersResult,
     RecruiterContactResult,
+    fetch_company_recruiters,
     find_recruiter_contacts,
     get_company_student_positions,
     save_verified_recruiter_contact,
@@ -33,15 +35,17 @@ router = APIRouter(prefix="/api/outreach", tags=["outreach"])
 
 
 class FindRecruiterRequest(BaseModel):
-    name: str
     company: str
+    name: str = ""
 
 
 class SaveRecruiterContactRequest(BaseModel):
     recruiter_name: str
     company_name: str
     email: str
+    role_title: str = "Talent Acquisition / Recruiter"
     phone: str = ""
+    linkedin_url: str = ""
     source: str = "Google / LinkedIn Search"
     notes: str = ""
 
@@ -56,13 +60,19 @@ class TestSmtpRequest(BaseModel):
 
 @router.post("/find", response_model=RecruiterContactResult)
 async def find_recruiter(req: FindRecruiterRequest):
-    """Finds recruiter email patterns, verifies domain MX, and retrieves any known contacts."""
-    if not req.name.strip():
-        raise HTTPException(status_code=400, detail="Recruiter name is required")
+    """Finds recruiter email patterns, verifies domain MX, and retrieves known contacts for a specific recruiter or company."""
     if not req.company.strip():
         raise HTTPException(status_code=400, detail="Company name or domain is required")
 
-    return await find_recruiter_contacts(req.name, req.company)
+    return await find_recruiter_contacts(req.name.strip(), req.company.strip())
+
+
+@router.get("/company-recruiters", response_model=CompanyRecruitersResult)
+async def get_company_recruiters_endpoint(company: str):
+    """Dynamically fetches all recruiters and talent acquisition leads for a company."""
+    if not company.strip():
+        raise HTTPException(status_code=400, detail="Company query is required")
+    return await fetch_company_recruiters(company.strip())
 
 
 @router.post("/save-contact")
@@ -79,7 +89,9 @@ async def save_contact_endpoint(req: SaveRecruiterContactRequest):
         recruiter_name=req.recruiter_name,
         company_name=req.company_name,
         email=req.email,
+        role_title=req.role_title,
         phone=req.phone,
+        linkedin_url=req.linkedin_url,
         source=req.source,
         notes=req.notes,
     )

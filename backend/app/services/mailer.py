@@ -22,6 +22,11 @@ class EmailSettings(BaseModel):
     smtp_user: str = ""
     smtp_password: str = ""
     use_tls: bool = True
+    # Optional Free API Keys
+    hunter_api_key: str = ""
+    google_cse_api_key: str = ""
+    google_cse_cx: str = ""
+    serpapi_key: str = ""
 
 
 class SendEmailPayload(BaseModel):
@@ -124,10 +129,17 @@ Thanks a lot,
 
 
 async def get_saved_email_settings() -> EmailSettings:
-    """Loads saved SMTP credentials from database or defaults."""
+    """Loads saved SMTP credentials and API keys from database or defaults."""
     async with get_db() as db:
         async with db.execute(
-            "SELECT sender_name, sender_email, smtp_host, smtp_port, smtp_user, smtp_password, use_tls FROM user_email_settings WHERE id = 1"
+            """
+            SELECT sender_name, sender_email, smtp_host, smtp_port, smtp_user, smtp_password, use_tls,
+                   COALESCE(hunter_api_key, '') AS hunter_api_key,
+                   COALESCE(google_cse_api_key, '') AS google_cse_api_key,
+                   COALESCE(google_cse_cx, '') AS google_cse_cx,
+                   COALESCE(serpapi_key, '') AS serpapi_key
+            FROM user_email_settings WHERE id = 1
+            """
         ) as cursor:
             row = await cursor.fetchone()
             if row:
@@ -139,19 +151,24 @@ async def get_saved_email_settings() -> EmailSettings:
                     smtp_user=row["smtp_user"] or "",
                     smtp_password=row["smtp_password"] or "",
                     use_tls=bool(row["use_tls"]),
+                    hunter_api_key=row["hunter_api_key"] or "",
+                    google_cse_api_key=row["google_cse_api_key"] or "",
+                    google_cse_cx=row["google_cse_cx"] or "",
+                    serpapi_key=row["serpapi_key"] or "",
                 )
     return EmailSettings()
 
 
 async def save_email_settings(settings: EmailSettings) -> None:
-    """Saves SMTP credentials to database."""
+    """Saves SMTP credentials and API keys to database."""
     now_iso = datetime.now(timezone.utc).isoformat()
     async with get_db() as db:
         await db.execute(
             """
             INSERT OR REPLACE INTO user_email_settings (
-                id, sender_name, sender_email, smtp_host, smtp_port, smtp_user, smtp_password, use_tls, updated_at
-            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+                id, sender_name, sender_email, smtp_host, smtp_port, smtp_user, smtp_password, use_tls,
+                hunter_api_key, google_cse_api_key, google_cse_cx, serpapi_key, updated_at
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 settings.sender_name,
@@ -161,6 +178,10 @@ async def save_email_settings(settings: EmailSettings) -> None:
                 settings.smtp_user,
                 settings.smtp_password,
                 1 if settings.use_tls else 0,
+                settings.hunter_api_key.strip(),
+                settings.google_cse_api_key.strip(),
+                settings.google_cse_cx.strip(),
+                settings.serpapi_key.strip(),
                 now_iso,
             ),
         )

@@ -20,10 +20,12 @@ import {
   Sparkles,
   Upload,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import {
   fetchCompanyPositions,
+  fetchCompanyRecruiters,
   fetchEmailSettings,
   fetchOutreachHistory,
   fetchTemplates,
@@ -36,6 +38,7 @@ import {
 } from '../api';
 import {
   CandidateProfile,
+  CompanyRecruiterItem,
   CompanyStudentPosition,
   EmailSettings,
   OutreachLogItem,
@@ -61,6 +64,9 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchResult, setSearchResult] = useState<RecruiterContactResult | null>(null);
+  const [companyRecruiters, setCompanyRecruiters] = useState<CompanyRecruiterItem[]>([]);
+  const [isLoadingRecruiters, setIsLoadingRecruiters] = useState(false);
+  const [activeApiSource, setActiveApiSource] = useState<string>('built_in');
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
   const [customEmailInput, setCustomEmailInput] = useState('');
   const [isSavingCustomEmail, setIsSavingCustomEmail] = useState(false);
@@ -99,6 +105,10 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
     smtp_user: '',
     smtp_password: '',
     use_tls: true,
+    hunter_api_key: '',
+    google_cse_api_key: '',
+    google_cse_cx: '',
+    serpapi_key: '',
   });
   const [isTestingSmtp, setIsTestingSmtp] = useState(false);
   const [smtpFeedback, setSmtpFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -120,6 +130,7 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
 
     if (initialCompany) {
       loadCompanyPositions(initialCompany);
+      loadCompanyRecruiters(initialCompany);
     }
   }, []);
 
@@ -134,6 +145,26 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
       console.error('Failed loading company positions:', e);
     } finally {
       setIsLoadingPositions(false);
+    }
+  };
+
+  // Fetch recruiters list for a company
+  const loadCompanyRecruiters = async (comp: string) => {
+    if (!comp.trim()) return;
+    setIsLoadingRecruiters(true);
+    try {
+      const res = await fetchCompanyRecruiters(comp.trim());
+      setCompanyRecruiters(res.recruiters);
+      setActiveApiSource(res.api_source);
+      if (res.recruiters.length > 0 && !recipientEmail) {
+        const topR = res.recruiters[0];
+        setRecipientName(topR.name);
+        setRecipientEmail(topR.email || topR.work_email || '');
+      }
+    } catch (e) {
+      console.error('Failed loading company recruiters:', e);
+    } finally {
+      setIsLoadingRecruiters(false);
     }
   };
 
@@ -180,30 +211,63 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
     setBodyText(body);
   };
 
+  // Select a recruiter from the list to pitch
+  const handleSelectRecruiter = (recruiter: CompanyRecruiterItem) => {
+    setRecipientName(recruiter.name);
+    const chosenEmail = recruiter.email || recruiter.work_email || '';
+    setRecipientEmail(chosenEmail);
+    setCompanyName(recruiter.company || searchCompany);
+
+    const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
+    if (currTpl) {
+      applyTemplate(currTpl, recruiter.name, recruiter.company || searchCompany, targetPosition);
+    }
+  };
+
   // Perform Recruiter Search & Load 3rd/4th Year Roles
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!searchName.trim() || !searchCompany.trim()) {
-      setSearchError('Please enter both recruiter name and company name.');
+    if (!searchCompany.trim()) {
+      setSearchError('Please enter a company name or domain (e.g. Meesho, CRED, Swiggy, Google).');
       return;
     }
     setSearchError(null);
     setIsSearching(true);
     try {
-      const res = await findRecruiter(searchName.trim(), searchCompany.trim());
+      const [res, recResult] = await Promise.all([
+        findRecruiter(searchName.trim(), searchCompany.trim()),
+        fetchCompanyRecruiters(searchCompany.trim()).catch(() => null),
+      ]);
+
       setSearchResult(res);
-      setRecipientName(res.name);
       setCompanyName(res.company);
-      if (res.predicted_emails.length > 0) {
-        setRecipientEmail(res.predicted_emails[0].email);
+
+      if (recResult) {
+        setCompanyRecruiters(recResult.recruiters);
+        setActiveApiSource(recResult.api_source);
+      } else if (res.company_recruiters) {
+        setCompanyRecruiters(res.company_recruiters);
       }
+
+      if (searchName.trim()) {
+        setRecipientName(res.name);
+        if (res.predicted_emails.length > 0) {
+          setRecipientEmail(res.predicted_emails[0].email);
+        }
+      } else if (recResult?.recruiters && recResult.recruiters.length > 0) {
+        const topR = recResult.recruiters[0];
+        setRecipientName(topR.name);
+        setRecipientEmail(topR.email || topR.work_email || '');
+      }
+
       // Load all 3rd/4th year positions
       loadCompanyPositions(res.company);
 
-      // Re-apply template
+      // Re-apply pitch template
       const currTpl = templates.find((t) => t.id === selectedTemplateId) || templates[0];
       if (currTpl) {
-        applyTemplate(currTpl, res.name, res.company, targetPosition);
+        const rName = searchName.trim() || (recResult?.recruiters && recResult.recruiters.length > 0 ? recResult.recruiters[0].name : 'Hiring Team');
+        applyTemplate(currTpl, rName, res.company, targetPosition);
       }
     } catch (err: any) {
       setSearchError(err.message || 'Error resolving recruiter contact details');
@@ -315,6 +379,20 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
         notes: 'Direct recruiter email added by candidate',
       });
       setRecipientEmail(cleanMail);
+      const recName = searchName || recipientName || 'Recruiter';
+      setCompanyRecruiters((prev) => [
+        {
+          name: recName,
+          company: searchCompany || companyName || 'Company',
+          role_title: 'Campus / Technical Recruiter',
+          email: cleanMail,
+          work_email: cleanMail,
+          source: 'Candidate Added & Verified',
+          confidence: 'verified',
+          notes: 'Direct recruiter email added by candidate',
+        },
+        ...prev.filter((r) => r.email !== cleanMail),
+      ]);
       if (searchResult) {
         setSearchResult({
           ...searchResult,
@@ -484,35 +562,39 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
 
               <form onSubmit={handleSearch} className="flex flex-col gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-semibold text-zinc-600 mb-1">
-                    Recruiter Full Name
-                  </label>
-                  <div className="relative">
-                    <User className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
-                    <input
-                      type="text"
-                      placeholder="e.g. Priya Sharma or Kunal Shah"
-                      value={searchName}
-                      onChange={(e) => setSearchName(e.target.value)}
-                      className="w-full h-8 pl-8 pr-2 text-xs rounded border border-zinc-200 focus:outline-none focus:border-zinc-400 bg-zinc-50/50"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-zinc-600 mb-1">
-                    Company Name or Domain
+                  <label className="block text-[11px] font-semibold text-zinc-900 mb-1">
+                    Company Name or Domain <span className="text-emerald-600 font-bold">*</span>
                   </label>
                   <div className="relative">
                     <Building className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
                     <input
                       type="text"
-                      placeholder="e.g. Meesho, CRED, Groww, or meesho.com"
+                      required
+                      placeholder="e.g. Meesho, Swiggy, CRED, Razorpay, or Google"
                       value={searchCompany}
                       onChange={(e) => {
                         setSearchCompany(e.target.value);
                         setCompanyName(e.target.value);
                       }}
+                      className="w-full h-8.5 pl-8 pr-2 text-xs rounded border border-zinc-200 focus:outline-none focus:border-zinc-400 bg-zinc-50/50 font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-semibold text-zinc-600">
+                      Recruiter Full Name <span className="text-zinc-400 font-normal">(Optional)</span>
+                    </label>
+                    <span className="text-[10px] text-zinc-400">Leave blank to browse all recruiters</span>
+                  </div>
+                  <div className="relative">
+                    <User className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                    <input
+                      type="text"
+                      placeholder="e.g. Arshia Verma (or leave blank to see all)"
+                      value={searchName}
+                      onChange={(e) => setSearchName(e.target.value)}
                       className="w-full h-8 pl-8 pr-2 text-xs rounded border border-zinc-200 focus:outline-none focus:border-zinc-400 bg-zinc-50/50"
                     />
                   </div>
@@ -529,34 +611,171 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                   <button
                     type="submit"
                     disabled={isSearching}
-                    className="h-8 bg-zinc-900 text-white hover:bg-zinc-800 rounded font-medium text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                    className="h-8.5 bg-zinc-900 text-white hover:bg-zinc-800 rounded font-medium text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 shadow-2xs"
                   >
                     {isSearching ? (
                       <>
                         <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                        <span>Searching...</span>
+                        <span>Finding Recruiters...</span>
                       </>
                     ) : (
                       <>
                         <Search className="h-3.5 w-3.5" />
-                        <span>Search Recruiter & Roles</span>
+                        <span>Find Recruiters & Roles</span>
                       </>
                     )}
                   </button>
 
                   <a
-                    href={`https://www.google.com/search?q=${encodeURIComponent(`"${searchName || 'Recruiter'}" "${searchCompany || 'Company'}" email OR "@gmail.com"`)}`}
+                    href={`https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/in ("recruiter" OR "talent acquisition" OR "university") "${searchCompany || 'Company'}"`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="h-8 border border-zinc-200 hover:border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-700 rounded font-medium text-xs flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
-                    title="Search Google for public hiring posts or direct Gmail addresses"
+                    className="h-8.5 border border-zinc-200 hover:border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-700 rounded font-medium text-xs flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                    title="Search Google for LinkedIn recruiter profiles at this company"
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-blue-600" />
-                    <span>Search Google for Direct Mail</span>
+                    <span>Google LinkedIn Recruiters</span>
                   </a>
                 </div>
               </form>
             </div>
+
+            {/* COMPANY RECRUITERS DIRECTORY (DISCOVERED OR SEEDED) */}
+            {(companyRecruiters.length > 0 || isLoadingRecruiters) && (
+              <div className="bg-white rounded border border-zinc-200 p-4 shadow-xs flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-emerald-600" />
+                    <div>
+                      <h3 className="text-xs font-bold text-zinc-900">
+                        Recruiters at {companyName || searchCompany}
+                      </h3>
+                      <p className="text-[10px] text-zinc-500">
+                        {companyRecruiters.length} talent acquisition {companyRecruiters.length === 1 ? 'member' : 'members'} found
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-[10px]">
+                    {activeApiSource === 'hunter_io' ? (
+                      <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-mono font-semibold">
+                        ⚡ Hunter.io Live API
+                      </span>
+                    ) : activeApiSource === 'google_cse' ? (
+                      <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-mono font-semibold">
+                        ⚡ Google Search API
+                      </span>
+                    ) : (
+                      <span className="bg-zinc-100 text-zinc-700 border border-zinc-200 px-2 py-0.5 rounded font-mono">
+                        Verified Talent Pool
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {companyRecruiters.map((r, idx) => {
+                    const isSelected = recipientEmail === r.email || recipientName === r.name;
+                    return (
+                      <div
+                        key={`${r.name}-${r.email}-${idx}`}
+                        className={`p-2.5 rounded border text-xs transition-colors flex flex-col gap-1.5 ${
+                          isSelected
+                            ? 'border-emerald-500 bg-emerald-50/50 shadow-2xs'
+                            : 'border-zinc-200 hover:border-zinc-300 bg-white'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-zinc-900">{r.name}</span>
+                              {r.confidence === 'verified' && (
+                                <span className="bg-emerald-100 text-emerald-800 text-[9px] px-1.5 py-0.2 rounded font-semibold">
+                                  Verified
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-zinc-600 font-medium block">
+                              {r.role_title}
+                            </span>
+                            {r.notes && (
+                              <span className="text-[10px] text-zinc-400 block mt-0.5">
+                                {r.notes}
+                              </span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSelectRecruiter(r)}
+                            className={`flex-shrink-0 text-xs px-2.5 py-1 rounded font-semibold transition-colors flex items-center gap-1 shadow-2xs ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-zinc-900 text-white hover:bg-zinc-800'
+                            }`}
+                          >
+                            {isSelected ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                <span>Selected</span>
+                              </>
+                            ) : (
+                              <>
+                                <span>Select & Pitch</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-zinc-100 pt-1.5 mt-0.5 text-[11px]">
+                          <div className="flex items-center gap-1.5 font-mono">
+                            <Mail className="h-3 w-3 text-zinc-400" />
+                            <span className="text-zinc-800 font-semibold">{r.email || r.work_email}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(r.email || r.work_email || '')}
+                              className="text-zinc-400 hover:text-zinc-600 p-0.5"
+                              title="Copy email"
+                            >
+                              {copiedEmail === (r.email || r.work_email) ? (
+                                <Check className="h-3 w-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+
+                          {r.linkedin_url && (
+                            <a
+                              href={r.linkedin_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] text-blue-600 hover:underline flex items-center gap-0.5"
+                            >
+                              <span>LinkedIn</span>
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Direct Google & LinkedIn Quick Find Links */}
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-zinc-100 text-[11px]">
+                  <a
+                    href={`https://www.google.com/search?q=${encodeURIComponent(`"${companyName || searchCompany}" campus recruiter OR "talent acquisition" email`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:underline flex items-center gap-1 text-[11px]"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    <span>Search more {companyName || searchCompany} recruiters on Google</span>
+                  </a>
+                </div>
+              </div>
+            )}
 
             {/* Recruiter Email Verification Results */}
             {searchResult && (
@@ -1300,6 +1519,98 @@ export const RecruiterOutreach: React.FC<RecruiterOutreachProps> = ({
                   onChange={(e) => setSettings({ ...settings, smtp_password: e.target.value })}
                   className="w-full h-8 px-2.5 rounded border border-zinc-200 font-mono bg-zinc-50/50"
                 />
+              </div>
+            </div>
+
+            {/* OPTIONAL FREE API KEYS SECTION */}
+            <div className="border-t border-zinc-200 pt-2.5 mt-1">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[11px] font-bold text-zinc-900 uppercase tracking-wider flex items-center gap-1">
+                  <Sparkles className="h-3 w-3 text-emerald-600" />
+                  Free Recruiter Discovery API Keys (Optional)
+                </span>
+                <span className="text-[10px] text-zinc-400">100% Free Tiers</span>
+              </div>
+              <p className="text-[10px] text-zinc-500 mb-2 leading-relaxed">
+                Add free keys to automatically pull live recruiter names and emails for any company. If left blank, the app uses its verified talent pool and Google links.
+              </p>
+
+              <div className="flex flex-col gap-2 text-xs">
+                <div>
+                  <div className="flex items-center justify-between mb-0.5">
+                    <label className="text-[11px] font-semibold text-zinc-700">Hunter.io API Key</label>
+                    <a
+                      href="https://hunter.io"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-emerald-600 hover:underline"
+                    >
+                      Get Free Key (25/mo free) ↗
+                    </a>
+                  </div>
+                  <input
+                    type="password"
+                    placeholder="e.g. 5a1b2c3d4e5f6g7h8i9j"
+                    value={settings.hunter_api_key || ''}
+                    onChange={(e) => setSettings({ ...settings, hunter_api_key: e.target.value })}
+                    className="w-full h-8 px-2.5 rounded border border-zinc-200 font-mono text-[11px] bg-zinc-50/50"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <label className="text-[11px] font-semibold text-zinc-700">Google CSE Key</label>
+                      <a
+                        href="https://programmablesearchengine.google.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[10px] text-blue-600 hover:underline"
+                      >
+                        Free 100/day ↗
+                      </a>
+                    </div>
+                    <input
+                      type="password"
+                      placeholder="AIzaSy..."
+                      value={settings.google_cse_api_key || ''}
+                      onChange={(e) => setSettings({ ...settings, google_cse_api_key: e.target.value })}
+                      className="w-full h-8 px-2 rounded border border-zinc-200 font-mono text-[11px] bg-zinc-50/50"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-zinc-700 mb-0.5">Google Engine ID (CX)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 017576662..."
+                      value={settings.google_cse_cx || ''}
+                      onChange={(e) => setSettings({ ...settings, google_cse_cx: e.target.value })}
+                      className="w-full h-8 px-2 rounded border border-zinc-200 font-mono text-[11px] bg-zinc-50/50"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-0.5">
+                    <label className="text-[11px] font-semibold text-zinc-700">SerpApi Key (Optional)</label>
+                    <a
+                      href="https://serpapi.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-zinc-500 hover:underline"
+                    >
+                      Free 100/mo ↗
+                    </a>
+                  </div>
+                  <input
+                    type="password"
+                    placeholder="SerpApi secret key"
+                    value={settings.serpapi_key || ''}
+                    onChange={(e) => setSettings({ ...settings, serpapi_key: e.target.value })}
+                    className="w-full h-8 px-2.5 rounded border border-zinc-200 font-mono text-[11px] bg-zinc-50/50"
+                  />
+                </div>
               </div>
             </div>
 
